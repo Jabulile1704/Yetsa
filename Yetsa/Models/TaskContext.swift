@@ -24,6 +24,9 @@ enum TaskContext: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The label as a tile heading.
+    var placeName: String { self == .errand ? "Out" : label }
+
     var tag: String {
         switch self {
         case .home: "@home"

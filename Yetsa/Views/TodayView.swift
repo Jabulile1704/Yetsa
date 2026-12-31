@@ -88,24 +88,12 @@ struct TodayView: View {
             Spacer()
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    glassIcon("sunrise", label: "Morning run") { showingRun = true }
-                    glassIcon("plus", label: "Add a task") { isAdding = true }
+                    GlassIconButton(symbol: "sunrise", label: "Morning run") { showingRun = true }
+                    GlassIconButton(symbol: "plus", label: "Add a task") { isAdding = true }
                 }
             }
         }
         .padding(.top, 8)
-    }
-
-    private func glassIcon(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .medium))
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(label)
     }
 
     /// Where you are in the day, and the way through to all of it.

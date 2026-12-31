@@ -24,14 +24,14 @@ struct TaskFormView: View {
     @State private var isMorningRun: Bool
     @State private var showingDeleteConfirmation = false
 
-    init(editing: TaskItem?) {
+    init(editing: TaskItem?, place: TaskContext = .home) {
         self.editing = editing
         let calendar = Clock.calendar
 
         _title = State(initialValue: editing?.title ?? "")
         _notes = State(initialValue: editing?.notes ?? "")
         _estimate = State(initialValue: editing?.estimateMinutes ?? 15)
-        _context = State(initialValue: editing?.context ?? .home)
+        _context = State(initialValue: editing?.context ?? place)
         _preferredWindow = State(initialValue: editing?.preferredWindow)
         _recurrence = State(initialValue: editing?.recurrence ?? .once)
         _weekday = State(initialValue: {

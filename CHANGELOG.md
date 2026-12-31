@@ -9,6 +9,8 @@ This project follows [semantic versioning](https://semver.org): the version in
 
 ### Added
 
+- Tasks are sorted by place. Each place is a tile that opens into its list, and
+  the one the timetable puts you in stands out.
 - Today deals one task at a time: swipe right for done, left for later, or time
   it on the card. The full list is one tap away as Whole day.
 - Leave. Add the first and last day in Setup and work alarms, reminders and

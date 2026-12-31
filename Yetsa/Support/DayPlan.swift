@@ -62,6 +62,12 @@ struct DayWindow: Identifiable {
     func minutesLeft(from now: Date) -> Int {
         max(0, Int(end.timeIntervalSince(now) / 60))
     }
+
+    /// What is really spare. Once a window is under way only the time left
+    /// counts, against only the work left.
+    func spareMinutes(from now: Date) -> Int {
+        isCurrent(now) ? minutesLeft(from: now) - remainingMinutes : freeMinutes
+    }
 }
 
 /// Anchors and windows in the order they happen.

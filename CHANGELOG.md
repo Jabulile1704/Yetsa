@@ -9,6 +9,8 @@ This project follows [semantic versioning](https://semver.org): the version in
 
 ### Added
 
+- Today deals one task at a time: swipe right for done, left for later, or time
+  it on the card. The full list is one tap away as Whole day.
 - Leave. Add the first and last day in Setup and work alarms, reminders and
   arrival notices stay quiet on those days, Today becomes a day off, and
   everything starts again on the first working day back.

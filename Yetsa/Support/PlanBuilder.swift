@@ -5,7 +5,7 @@ import Foundation
 /// never crash a screen.
 enum PlanBuilder {
 
-    /// A leave day borrows the shape of a day off, so it gets the lie-in and
+    /// Leave or a public holiday borrows the shape of a day off, so it gets the lie-in and
     /// the open afternoon as well as losing the commute.
     static func schedule(
         for date: Date,
@@ -14,7 +14,7 @@ enum PlanBuilder {
         calendar: Calendar
     ) -> DaySchedule {
         let weekday = calendar.component(.weekday, from: date)
-        if LeaveCalendar(leaves, calendar: calendar).isOnLeave(date) {
+        if LeaveCalendar(leaves, calendar: calendar).isOff(date) {
             let dayOff = [weekday, 7, 1].lazy
                 .compactMap { day in schedules.first { $0.weekday == day && !$0.isWorkday } }
                 .first
@@ -33,8 +33,8 @@ enum PlanBuilder {
     ) -> DayPlan {
         let schedule = schedule(for: date, in: schedules, leaves: leaves, calendar: calendar)
         // Working-day routines and anything done at a desk wait for the return.
-        let onLeave = LeaveCalendar(leaves, calendar: calendar).isOnLeave(date)
-        let relevant = onLeave
+        let isOff = LeaveCalendar(leaves, calendar: calendar).isOff(date)
+        let relevant = isOff
             ? tasks.filter { $0.recurrence != .weekdays && $0.context != .work }
             : tasks
         return DayPlanner.plan(for: date, schedule: schedule, tasks: relevant, calendar: calendar)

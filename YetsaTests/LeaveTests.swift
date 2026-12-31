@@ -13,7 +13,7 @@ final class LeaveTests: XCTestCase {
     }
 
     private func leaveCalendar(_ periods: [LeavePeriod]? = nil) -> LeaveCalendar {
-        LeaveCalendar(periods ?? [leave], calendar: testCalendar)
+        LeaveCalendar(periods ?? [leave], calendar: testCalendar, holidays: false)
     }
 
     private func plan(_ date: Date, tasks: [TaskItem] = []) -> DayPlan {

@@ -12,6 +12,9 @@ struct TodayView: View {
     @Query private var schedules: [DaySchedule]
     @Query private var leaves: [LeavePeriod]
 
+    /// Read here so Today redraws the moment it is switched in Setup.
+    @AppStorage(PublicHoliday.defaultsKey) private var takesHolidays = true
+
     @State private var now = Date.now
     @State private var editing: TaskItem?
     @State private var isAdding = false
@@ -118,7 +121,7 @@ struct TodayView: View {
     }
 
     private var subtitle: String {
-        let leave = LeaveCalendar(leaves)
+        let leave = LeaveCalendar(leaves, holidays: takesHolidays)
         if leave.isOnLeave(now) {
             let back = leave.backAtWork(after: now, schedules: schedules)
                 .map { " · back \($0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))" }
@@ -126,6 +129,7 @@ struct TodayView: View {
         }
 
         let date = plan.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+        if let holiday = leave.holiday(on: now) { return "\(date) · \(holiday.name)" }
         let all = plan.windows.flatMap(\.tasks)
         guard !all.isEmpty else { return date }
         let done = all.filter { RecurrenceEngine.isSettled($0, on: plan.date, calendar: calendar) }.count

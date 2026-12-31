@@ -53,6 +53,7 @@ enum AlertSync {
         let reminders = await NotificationScheduler.authorizationStatus().rawValue
         return [
             "\(Clock.dayKey(.now, calendar: calendar))", days, calendar.timeZone.identifier,
+            "\(PublicHoliday.isEnabled)",
             "\(reminders)", "\(AlarmScheduler.authorizationState)"
         ].joined(separator: "|")
     }

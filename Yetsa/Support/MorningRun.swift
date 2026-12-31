@@ -76,7 +76,7 @@ struct MorningRun {
         // the first morning back.
         var searched = 0
         for offset in 0...400 where searched <= 8 {
-            guard let day = calendar.date(byAdding: .day, value: offset, to: now), !leave.isOnLeave(day) else { continue }
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now), !leave.isOff(day) else { continue }
             searched += 1
             let plan = PlanBuilder.plan(for: day, schedules: schedules, tasks: tasks, leaves: leaves, calendar: calendar)
             guard let run = from(plan), run.departure > now else { continue }

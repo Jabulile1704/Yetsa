@@ -219,7 +219,7 @@ Yetsa/
 asks `RecurrenceEngine` what is due, and pours the tasks in — each one into the
 window it asked for, or the first window that will take its context.
 
-## Leave
+## Leave and public holidays
 
 Add leave in Setup and Yetsa stops treating those days as work. Weekly alarms
 and notifications cannot skip a date, so when leave is within a week they are
@@ -227,7 +227,10 @@ replaced by alerts on individual days. Those run two weeks past the end of
 leave, so the first morning back rings even if the app has not been opened.
 Opening the app after that returns it to the weekly rules.
 
-Public holidays are not known to the app. Add them as leave.
+South African public holidays count as days off too, worked out from the
+Public Holidays Act for any year, including the Monday after a Sunday holiday.
+Setup can switch them off. Once-off holidays, such as election days, have to be
+added as leave.
 
 ## Siri and Shortcuts
 

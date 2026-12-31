@@ -12,6 +12,8 @@ This project follows [semantic versioning](https://semver.org): the version in
 - Leave. Add the first and last day in Setup and work alarms, reminders and
   arrival notices stay quiet on those days, Today becomes a day off, and
   everything starts again on the first working day back.
+- South African public holidays are days off in the same way, for any year.
+  Setup lists them and can switch them off.
 - Seven App Intents, putting Yetsa into Siri, Shortcuts and Spotlight: ask
   whether you are behind on the morning run, how long until the door, what is
   free in a window or across the day, what comes next on the scaffold, today's

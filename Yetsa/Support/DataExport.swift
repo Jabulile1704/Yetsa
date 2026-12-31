@@ -223,6 +223,7 @@ enum DataExport {
         // Nothing scheduled should outlive the data it was built from.
         AlarmScheduler.cancelAll()
         AlertSync.forget()
+        UserDefaults.standard.removeObject(forKey: PublicHoliday.defaultsKey)
         LocationService.shared.stopMonitoring()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
 

@@ -134,7 +134,7 @@ enum NotificationScheduler {
         guard let day = leave.nudgeDay(from: .now) else { return nil }
         let content = UNMutableNotificationContent()
         content.title = "Open Yetsa for a second"
-        content.body = "It sets your alarms and reminders around your leave."
+        content.body = "It sets your alarms and reminders around your days off."
         content.sound = .default
 
         var parts = leave.calendar.dateComponents([.year, .month, .day], from: day)

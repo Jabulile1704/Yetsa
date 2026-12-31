@@ -25,6 +25,7 @@ struct SetupView: View {
     @State private var exportCSV: URL?
     @State private var showingErase = false
     @State private var exportProblem: String?
+    @AppStorage(PublicHoliday.defaultsKey) private var takesHolidays = true
     @State private var isAddingLeave = false
     @State private var editingLeave: LeavePeriod?
 
@@ -110,10 +111,21 @@ struct SetupView: View {
             Button { isAddingLeave = true } label: {
                 Label("Add leave", systemImage: "beach.umbrella")
             }
+            NavigationLink {
+                HolidaysView()
+            } label: {
+                HStack {
+                    Label("Public holidays", systemImage: "calendar")
+                    Spacer()
+                    Text(takesHolidays ? "South Africa" : "Off")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
         } header: {
-            Text("Leave")
+            Text("Days off")
         } footer: {
-            Text("Work alarms and reminders stay quiet while you are away, and start again by themselves when you are back.")
+            Text("Work alarms and reminders stay quiet on leave and public holidays, and start again by themselves afterwards.")
         }
     }
 

@@ -86,13 +86,17 @@ struct DeckCard: View {
             RoundedRectangle(cornerRadius: 34).strokeBorder(Color(.separator).opacity(0.35), lineWidth: 0.5)
         }
         .contentShape(.rect(cornerRadius: 34))
+        // Keeps the button its own size to VoiceOver, not the whole card's.
+        .accessibilityElement(children: .contain)
     }
 
-    private func hint(_ title: String, symbol: String, strength: Double) -> some View {
-        Label(title, systemImage: symbol)
-            .fontWeight(.semibold)
-            .opacity(max(0, strength))
-            .accessibilityHidden(true)
+    @ViewBuilder private func hint(_ title: String, symbol: String, strength: Double) -> some View {
+        if strength > 0 {
+            Label(title, systemImage: symbol)
+                .fontWeight(.semibold)
+                .opacity(strength)
+                .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder private var figure: some View {

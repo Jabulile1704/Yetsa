@@ -21,7 +21,7 @@ enum YetsaStore {
     static var context: ModelContext { shared.mainContext }
 
     private static func open() -> ModelContainer {
-        let schema = Schema([TaskItem.self, Completion.self, DaySchedule.self, WorkPlace.self])
+        let schema = Schema([TaskItem.self, Completion.self, DaySchedule.self, WorkPlace.self, LeavePeriod.self])
         let configuration = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
 
         guard let container = try? ModelContainer(for: schema, configurations: configuration) else {
@@ -34,6 +34,7 @@ enum YetsaStore {
     static func bootstrap() {
         Seed.installIfNeeded(context)
         ArrivalWatcher.start(in: context)
+        Task { await AlertSync.refresh(force: false) }
     }
 
     // MARK: - Reading, for intents
@@ -46,6 +47,7 @@ enum YetsaStore {
             for: date,
             schedules: fetch(DaySchedule.self),
             tasks: fetch(TaskItem.self),
+            leaves: fetch(LeavePeriod.self),
             calendar: Clock.calendar
         )
     }

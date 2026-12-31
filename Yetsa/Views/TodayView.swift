@@ -10,6 +10,7 @@ import SwiftData
 struct TodayView: View {
     @Query(sort: \TaskItem.createdAt) private var tasks: [TaskItem]
     @Query private var schedules: [DaySchedule]
+    @Query private var leaves: [LeavePeriod]
 
     @State private var now = Date.now
     @State private var editing: TaskItem?
@@ -21,7 +22,7 @@ struct TodayView: View {
     private var calendar: Calendar { Clock.calendar }
 
     private var plan: DayPlan {
-        PlanBuilder.plan(for: now, schedules: schedules, tasks: tasks)
+        PlanBuilder.plan(for: now, schedules: schedules, tasks: tasks, leaves: leaves)
     }
 
     var body: some View {
@@ -117,6 +118,13 @@ struct TodayView: View {
     }
 
     private var subtitle: String {
+        let leave = LeaveCalendar(leaves)
+        if leave.isOnLeave(now) {
+            let back = leave.backAtWork(after: now, schedules: schedules)
+                .map { " · back \($0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))" }
+            return "On leave" + (back ?? "")
+        }
+
         let date = plan.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
         let all = plan.windows.flatMap(\.tasks)
         guard !all.isEmpty else { return date }
@@ -527,7 +535,7 @@ struct TodayView: View {
     private func armedAlarm(at time: Date) -> AlarmKind? {
         guard plan.isWorkday else { return nil }
         let minutes = Clock.minutesFromMidnight(time, calendar: calendar)
-        let schedule = PlanBuilder.schedule(for: plan.date, in: schedules, calendar: calendar)
+        let schedule = PlanBuilder.schedule(for: plan.date, in: schedules, leaves: leaves, calendar: calendar)
 
         return AlarmKind.allCases.first { kind in
             kind.isEnabled && kind.applies(to: schedule) && kind.minutes(in: schedule) == minutes

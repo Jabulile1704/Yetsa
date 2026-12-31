@@ -219,6 +219,16 @@ Yetsa/
 asks `RecurrenceEngine` what is due, and pours the tasks in — each one into the
 window it asked for, or the first window that will take its context.
 
+## Leave
+
+Add leave in Setup and Yetsa stops treating those days as work. Weekly alarms
+and notifications cannot skip a date, so when leave is within a week they are
+replaced by alerts on individual days. Those run two weeks past the end of
+leave, so the first morning back rings even if the app has not been opened.
+Opening the app after that returns it to the weekly rules.
+
+Public holidays are not known to the app. Add them as leave.
+
 ## Siri and Shortcuts
 
 Seven App Intents, so the app can be asked things without being opened. None

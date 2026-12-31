@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// this is the only screen that ever needs correcting when life changes shape.
 struct SetupView: View {
     @Query private var schedules: [DaySchedule]
+    @Query private var leaves: [LeavePeriod]
     @Query private var places: [WorkPlace]
     @Query private var tasks: [TaskItem]
     @Environment(\.modelContext) private var modelContext
@@ -24,6 +25,8 @@ struct SetupView: View {
     @State private var exportCSV: URL?
     @State private var showingErase = false
     @State private var exportProblem: String?
+    @State private var isAddingLeave = false
+    @State private var editingLeave: LeavePeriod?
 
     /// Writes both files to the temporary directory so the share sheet has
     /// a real URL to offer. Cheap enough to redo whenever Setup appears.
@@ -31,7 +34,7 @@ struct SetupView: View {
         exportProblem = nil
         do {
             let place = places.first
-            let json = try DataExport.json(tasks: tasks, schedules: ordered, place: place)
+            let json = try DataExport.json(tasks: tasks, schedules: ordered, place: place, leaves: leaves)
             exportJSON = try DataExport.write(json, named: DataExport.filename(extension: "json"))
 
             let csv = DataExport.completionsCSV(tasks: tasks, calendar: Clock.calendar)
@@ -54,7 +57,7 @@ struct SetupView: View {
                 }
                 UserDefaults.standard.set(isOn, forKey: kind.defaultsKey)
                 Task { @MainActor in
-                    alarmCount = await AlarmScheduler.reschedule(schedules: ordered)
+                    alarmCount = await AlertSync.refresh()
                 }
             }
         )
@@ -63,7 +66,7 @@ struct SetupView: View {
     private var alarmFooter: String {
         switch alarmState {
         case .authorized where alarmCount > 0:
-            "Alarms sound through silent mode and through a Focus, unlike reminders. \(alarmCount) scheduled, grouped so days sharing a time share an alarm."
+            "Alarms sound through silent mode and through a Focus, unlike reminders. \(alarmCount) scheduled."
         case .authorized:
             "Alarms sound through silent mode and through a Focus. None are switched on yet."
         case .denied:
@@ -90,9 +93,35 @@ struct SetupView: View {
         }
     }
 
+    /// The form has already asked for new alarms; this waits its turn behind
+    /// that and picks up the count, and the export picks up the leave.
+    private func recount() {
+        prepareExports()
+        Task { @MainActor in alarmCount = await AlertSync.refresh(force: false) }
+    }
+
+    private var leaveSection: some View {
+        Section {
+            ForEach(LeaveCalendar(leaves).unfinished(from: .now)) { period in
+                Button { editingLeave = period } label: {
+                    LeaveRow(period: period)
+                }
+            }
+            Button { isAddingLeave = true } label: {
+                Label("Add leave", systemImage: "beach.umbrella")
+            }
+        } header: {
+            Text("Leave")
+        } footer: {
+            Text("Work alarms and reminders stay quiet while you are away, and start again by themselves when you are back.")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                leaveSection
+
                 Section {
                     ForEach(ordered) { schedule in
                         NavigationLink {
@@ -113,7 +142,7 @@ struct SetupView: View {
                             Task { @MainActor in
                                 isAuthorized = await NotificationScheduler.requestAuthorization()
                                 if isAuthorized {
-                                    await NotificationScheduler.reschedule(schedules: ordered)
+                                    await AlertSync.refresh()
                                 }
                             }
                         } label: {
@@ -124,7 +153,7 @@ struct SetupView: View {
                     ForEach(NotificationKind.allCases) { kind in
                         NotificationToggleRow(kind: kind) {
                             Task { @MainActor in
-                                await NotificationScheduler.reschedule(schedules: ordered)
+                                await AlertSync.refresh()
                             }
                         }
                         .disabled(!isAuthorized)
@@ -142,7 +171,7 @@ struct SetupView: View {
                         Button {
                             Task { @MainActor in
                                 alarmState = await AlarmScheduler.requestAuthorization()
-                                alarmCount = await AlarmScheduler.reschedule(schedules: ordered)
+                                alarmCount = await AlertSync.refresh()
                             }
                         } label: {
                             Label("Allow alarms", systemImage: "alarm.waves.left.and.right")
@@ -223,6 +252,8 @@ struct SetupView: View {
                 }
             }
             .navigationTitle("Setup")
+            .sheet(isPresented: $isAddingLeave, onDismiss: recount) { LeaveFormView(editing: nil) }
+            .sheet(item: $editingLeave, onDismiss: recount) { LeaveFormView(editing: $0) }
             .confirmationDialog(
                 "Erase everything on this iPhone?",
                 isPresented: $showingErase,
@@ -242,16 +273,33 @@ struct SetupView: View {
             }
             .task {
                 isAuthorized = await NotificationScheduler.authorizationStatus() == .authorized
-                if isAuthorized {
-                    await NotificationScheduler.reschedule(schedules: ordered)
-                }
                 enabledAlarms = Set(AlarmKind.userFacing.filter(\.isEnabled).map(\.rawValue))
                 prepareExports()
                 alarmState = AlarmScheduler.authorizationState
-                if alarmState == .authorized {
-                    alarmCount = await AlarmScheduler.reschedule(schedules: ordered)
-                }
+                alarmCount = await AlertSync.refresh(force: false)
             }
+        }
+    }
+}
+
+private struct LeaveRow: View {
+    let period: LeavePeriod
+
+    private func text(_ key: Int) -> String {
+        Clock.date(dayKey: key, calendar: Clock.calendar)
+            .formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    var body: some View {
+        HStack {
+            Text(period.firstDay == period.lastDay
+                 ? text(period.firstDay)
+                 : "\(text(period.firstDay)) – \(text(period.lastDay))")
+                .foregroundStyle(Color.primary)
+            Spacer()
+            Text(LeaveCalendar([period]).isOnLeave(.now) ? "Now" : "Upcoming")
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
         }
     }
 }
@@ -283,9 +331,6 @@ private struct DayScheduleRow: View {
 
 private struct DayScheduleEditor: View {
     @Bindable var schedule: DaySchedule
-    /// Alarms group days that share a time, so a change to one day has to be
-    /// weighed against all of them.
-    @Query private var allSchedules: [DaySchedule]
 
     private var calendar: Calendar { Clock.calendar }
 
@@ -344,8 +389,7 @@ private struct DayScheduleEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
             Task { @MainActor in
-                await NotificationScheduler.reschedule(schedules: [schedule])
-                await AlarmScheduler.reschedule(schedules: allSchedules)
+                await AlertSync.refresh()
             }
         }
     }

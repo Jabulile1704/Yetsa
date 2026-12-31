@@ -100,7 +100,8 @@ struct MorningRunStatusIntent: AppIntent {
         let run = MorningRun.upcoming(
             from: now,
             schedules: YetsaStore.fetch(DaySchedule.self),
-            tasks: YetsaStore.fetch(TaskItem.self)
+            tasks: YetsaStore.fetch(TaskItem.self),
+            leaves: YetsaStore.fetch(LeavePeriod.self)
         )
         let answer = IntentAnswers.morningRun(run, now: now)
         return .result(value: answer, dialog: IntentDialog(stringLiteral: answer))

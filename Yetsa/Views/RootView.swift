@@ -5,6 +5,7 @@ struct RootView: View {
     enum Screen: Hashable { case today, tasks, routines, setup }
 
     @State private var selection: Screen = .today
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $selection) {
@@ -24,6 +25,10 @@ struct RootView: View {
                 SetupView()
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { @MainActor in await AlertSync.refresh(force: false) }
+        }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory {
             NextUpAccessory { selection = .today }
@@ -36,6 +41,7 @@ struct RootView: View {
 private struct NextUpAccessory: View {
     @Query private var tasks: [TaskItem]
     @Query private var schedules: [DaySchedule]
+    @Query private var leaves: [LeavePeriod]
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     let onTap: () -> Void
@@ -43,7 +49,7 @@ private struct NextUpAccessory: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = context.date
-            let plan = PlanBuilder.plan(for: now, schedules: schedules, tasks: tasks)
+            let plan = PlanBuilder.plan(for: now, schedules: schedules, tasks: tasks, leaves: leaves)
             let anchor = plan.nextAnchor(after: now)
 
             Button(action: onTap) {

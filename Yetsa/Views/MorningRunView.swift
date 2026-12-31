@@ -6,6 +6,7 @@ import SwiftData
 struct MorningRunView: View {
     @Query(sort: \TaskItem.createdAt) private var tasks: [TaskItem]
     @Query private var schedules: [DaySchedule]
+    @Query private var leaves: [LeavePeriod]
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -15,7 +16,7 @@ struct MorningRunView: View {
     private var calendar: Calendar { Clock.calendar }
 
     private var run: MorningRun? {
-        MorningRun.upcoming(from: now, schedules: schedules, tasks: tasks)
+        MorningRun.upcoming(from: now, schedules: schedules, tasks: tasks, leaves: leaves)
     }
 
     var body: some View {
@@ -52,7 +53,7 @@ struct MorningRunView: View {
 
     /// The morning window on the run's own day.
     private func windowMinutes(_ run: MorningRun) -> Int {
-        let schedule = PlanBuilder.schedule(for: run.day, in: schedules, calendar: calendar)
+        let schedule = PlanBuilder.schedule(for: run.day, in: schedules, leaves: leaves, calendar: calendar)
         return schedule.morningCapacity
     }
 

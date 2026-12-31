@@ -64,11 +64,21 @@ struct MorningRun {
     /// The next morning still ahead of you. Once today's door has closed this
     /// rolls on to the next working day, so opening the run in the evening
     /// shows tomorrow rather than a countdown that already expired.
-    static func upcoming(from now: Date, schedules: [DaySchedule], tasks: [TaskItem]) -> MorningRun? {
+    static func upcoming(
+        from now: Date,
+        schedules: [DaySchedule],
+        tasks: [TaskItem],
+        leaves: [LeavePeriod]
+    ) -> MorningRun? {
         let calendar = Clock.calendar
-        for offset in 0...8 {
-            guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
-            let plan = PlanBuilder.plan(for: day, schedules: schedules, tasks: tasks, calendar: calendar)
+        let leave = LeaveCalendar(leaves, calendar: calendar)
+        // Leave days do not use up the search, so a long break still finds
+        // the first morning back.
+        var searched = 0
+        for offset in 0...400 where searched <= 8 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now), !leave.isOnLeave(day) else { continue }
+            searched += 1
+            let plan = PlanBuilder.plan(for: day, schedules: schedules, tasks: tasks, leaves: leaves, calendar: calendar)
             guard let run = from(plan), run.departure > now else { continue }
             return run
         }

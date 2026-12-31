@@ -9,6 +9,9 @@ This project follows [semantic versioning](https://semver.org): the version in
 
 ### Added
 
+- Leave. Add the first and last day in Setup and work alarms, reminders and
+  arrival notices stay quiet on those days, Today becomes a day off, and
+  everything starts again on the first working day back.
 - Seven App Intents, putting Yetsa into Siri, Shortcuts and Spotlight: ask
   whether you are behind on the morning run, how long until the door, what is
   free in a window or across the day, what comes next on the scaffold, today's
@@ -20,6 +23,12 @@ This project follows [semantic versioning](https://semver.org): the version in
   finds the right task. Ranking prefers an exact title, then a prefix, then a
   word boundary, then a bare substring.
 
+### Fixed
+
+- Editing one day in Setup no longer drops the other days' reminders.
+- Morning quotes are topped up whenever the app opens, not only from Setup.
+- Opening Setup during a snooze no longer cancels the alarm.
+
 ### Changed
 
 - The store is opened once in `YetsaStore` and shared by the app and the
@@ -30,9 +39,6 @@ This project follows [semantic versioning](https://semver.org): the version in
   nonisolated contexts App Intents requires.
 - Completing by voice no longer toggles. Saying "mark it done" twice reports
   that it was already done rather than silently un-ticking it.
-
-
-Nothing yet.
 
 ## [1.0.0] — 2026-11-23
 

@@ -80,23 +80,70 @@ enum NotificationScheduler {
 
     /// Wipes every reminder this app owns and lays them down again from the
     /// current scaffold. Cheap enough to call on any schedule change.
-    static func reschedule(schedules: [DaySchedule]) async {
+    static func reschedule(schedules: [DaySchedule], leave: LeaveCalendar) async {
         let centre = UNUserNotificationCenter.current()
-        let ours = NotificationKind.allCases.flatMap { kind in
-            (1...7).map { "\(kind.rawValue)-\($0)" }
+        let ours = await centre.pendingNotificationRequests().map(\.identifier).filter { id in
+            id == nudgeID || NotificationKind.allCases.contains { id.hasPrefix("\($0.rawValue)-") }
         }
         centre.removePendingNotificationRequests(withIdentifiers: ours)
 
         guard await authorizationStatus() == .authorized else { return }
 
-        for schedule in schedules {
-            for kind in NotificationKind.allCases where kind.isEnabled {
-                guard let plan = request(kind, for: schedule) else { continue }
-                try? await centre.add(plan)
+        let requests: [UNNotificationRequest]
+        if let days = leave.datedDays(from: .now) {
+            requests = datedRequests(days, schedules: schedules, leave: leave)
+        } else {
+            requests = schedules.flatMap { schedule in
+                NotificationKind.allCases.filter(\.isEnabled).compactMap { request($0, for: schedule) }
             }
         }
+        for request in requests { try? await centre.add(request) }
+        if let nudge = nudge(leave) { try? await centre.add(nudge) }
 
-        await rescheduleQuotes(schedules: schedules)
+        await rescheduleQuotes(schedules: schedules, leave: leave)
+    }
+
+    /// iOS keeps sixty-four pending notifications. Fourteen are quotes and one
+    /// is the nudge, so the nearest reminders get what is left.
+    private static let datedLimit = 45
+    private static let nudgeID = "leave-nudge"
+
+    static func datedRequests(
+        _ days: [Date],
+        schedules: [DaySchedule],
+        leave: LeaveCalendar,
+        now: Date = .now
+    ) -> [UNNotificationRequest] {
+        let calendar = leave.calendar
+        let dated = days.flatMap { day -> [(Date, UNNotificationRequest)] in
+            let weekday = calendar.component(.weekday, from: day)
+            guard let schedule = schedules.first(where: { $0.weekday == weekday }) else { return [] }
+            return NotificationKind.allCases
+                .filter { $0.isEnabled && leave.allows($0, on: day, schedules: schedules) }
+                .compactMap { kind in
+                    guard let spec = spec(kind, schedule),
+                          let request = request(kind, for: schedule, on: day, calendar: calendar) else { return nil }
+                    let fireAt = Clock.date(on: day, minutes: spec.minutes, calendar: calendar)
+                    return fireAt > now ? (fireAt, request) : nil
+                }
+        }
+        return dated.sorted { $0.0 < $1.0 }.prefix(datedLimit).map(\.1)
+    }
+
+    private static func nudge(_ leave: LeaveCalendar) -> UNNotificationRequest? {
+        guard let day = leave.nudgeDay(from: .now) else { return nil }
+        let content = UNMutableNotificationContent()
+        content.title = "Open Yetsa for a second"
+        content.body = "It sets your alarms and reminders around your leave."
+        content.sound = .default
+
+        var parts = leave.calendar.dateComponents([.year, .month, .day], from: day)
+        parts.hour = 18
+        return UNNotificationRequest(
+            identifier: nudgeID,
+            content: content,
+            trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        )
     }
 
     /// A repeating notification carries the same words forever, so the morning
@@ -105,7 +152,7 @@ enum NotificationScheduler {
     ///
     /// Fourteen days keeps the total under iOS's limit of sixty-four pending
     /// notifications: the weekly set already accounts for about thirty.
-    static func rescheduleQuotes(schedules: [DaySchedule], days: Int = 14) async {
+    static func rescheduleQuotes(schedules: [DaySchedule], leave: LeaveCalendar, days: Int = 14) async {
         let centre = UNUserNotificationCenter.current()
         let pending = await centre.pendingNotificationRequests()
         centre.removePendingNotificationRequests(
@@ -120,8 +167,8 @@ enum NotificationScheduler {
 
         for offset in 0..<days {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
-            let weekday = calendar.component(.weekday, from: day)
-            guard let schedule = schedules.first(where: { $0.weekday == weekday }) else { continue }
+            // On leave this is a day off's schedule, so the quote waits for the lie-in.
+            let schedule = PlanBuilder.schedule(for: day, in: schedules, leaves: leave.periods, calendar: calendar)
 
             let fireAt = Clock.date(on: day, minutes: schedule.outOfBed, calendar: calendar)
             // Today's may already be behind us.
@@ -151,7 +198,13 @@ enum NotificationScheduler {
     private static let quotePrefix = "quote-"
 
 
-    private static func request(_ kind: NotificationKind, for schedule: DaySchedule) -> UNNotificationRequest? {
+    /// Weekly and repeating, or a one-off when given a particular day.
+    private static func request(
+        _ kind: NotificationKind,
+        for schedule: DaySchedule,
+        on day: Date? = nil,
+        calendar: Calendar = Clock.calendar
+    ) -> UNNotificationRequest? {
         guard let spec = spec(kind, schedule) else { return nil }
 
         let content = UNMutableNotificationContent()
@@ -161,14 +214,20 @@ enum NotificationScheduler {
         content.threadIdentifier = kind.rawValue
 
         var components = DateComponents()
-        components.weekday = schedule.weekday
+        var suffix = "\(schedule.weekday)"
+        if let day {
+            components = calendar.dateComponents([.year, .month, .day], from: day)
+            suffix = "\(Clock.dayKey(day, calendar: calendar))"
+        } else {
+            components.weekday = schedule.weekday
+        }
         components.hour = spec.minutes / 60
         components.minute = spec.minutes % 60
 
         return UNNotificationRequest(
-            identifier: "\(kind.rawValue)-\(schedule.weekday)",
+            identifier: "\(kind.rawValue)-\(suffix)",
             content: content,
-            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
+            trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: day == nil)
         )
     }
 

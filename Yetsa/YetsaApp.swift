@@ -44,6 +44,8 @@ enum ArrivalWatcher {
         let weekday = calendar.component(.weekday, from: date)
         let schedules = (try? context.fetch(FetchDescriptor<DaySchedule>())) ?? []
         guard let schedule = schedules.first(where: { $0.weekday == weekday }), schedule.isWorkday else { return }
+        // Dropping in while on leave is not an arrival either.
+        guard !LeaveCalendar(YetsaStore.fetch(LeavePeriod.self)).isOnLeave(date) else { return }
         guard !place.hasArrived(on: date, calendar: calendar) else { return }
 
         place.lastArrival = date

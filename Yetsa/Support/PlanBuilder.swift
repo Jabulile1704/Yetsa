@@ -5,8 +5,21 @@ import Foundation
 /// never crash a screen.
 enum PlanBuilder {
 
-    static func schedule(for date: Date, in schedules: [DaySchedule], calendar: Calendar) -> DaySchedule {
+    /// A leave day borrows the shape of a day off, so it gets the lie-in and
+    /// the open afternoon as well as losing the commute.
+    static func schedule(
+        for date: Date,
+        in schedules: [DaySchedule],
+        leaves: [LeavePeriod],
+        calendar: Calendar
+    ) -> DaySchedule {
         let weekday = calendar.component(.weekday, from: date)
+        if LeaveCalendar(leaves, calendar: calendar).isOnLeave(date) {
+            let dayOff = [weekday, 7, 1].lazy
+                .compactMap { day in schedules.first { $0.weekday == day && !$0.isWorkday } }
+                .first
+            return dayOff ?? DaySchedule(weekday: weekday, isWorkday: false)
+        }
         if let match = schedules.first(where: { $0.weekday == weekday }) { return match }
         return DaySchedule(weekday: weekday, isWorkday: (2...6).contains(weekday))
     }
@@ -15,9 +28,15 @@ enum PlanBuilder {
         for date: Date,
         schedules: [DaySchedule],
         tasks: [TaskItem],
+        leaves: [LeavePeriod],
         calendar: Calendar = Clock.calendar
     ) -> DayPlan {
-        let schedule = schedule(for: date, in: schedules, calendar: calendar)
-        return DayPlanner.plan(for: date, schedule: schedule, tasks: tasks, calendar: calendar)
+        let schedule = schedule(for: date, in: schedules, leaves: leaves, calendar: calendar)
+        // Working-day routines and anything done at a desk wait for the return.
+        let onLeave = LeaveCalendar(leaves, calendar: calendar).isOnLeave(date)
+        let relevant = onLeave
+            ? tasks.filter { $0.recurrence != .weekdays && $0.context != .work }
+            : tasks
+        return DayPlanner.plan(for: date, schedule: schedule, tasks: relevant, calendar: calendar)
     }
 }

@@ -18,6 +18,7 @@ enum DataExport {
         let exportedAt: Date
         let week: [Day]
         let workplace: Place?
+        let leave: [Leave]
         let tasks: [Task]
     }
 
@@ -26,6 +27,11 @@ enum DataExport {
         let isWorkday: Bool
         let wake, outOfBed, leaveHome, arriveWork: Int
         let lunch, lunchLength, knockOff, eveningStarts, bedtime: Int
+    }
+
+    /// Both days included, as yyyymmdd.
+    private struct Leave: Encodable {
+        let firstDay, lastDay: Int
     }
 
     private struct Place: Encodable {
@@ -67,7 +73,8 @@ enum DataExport {
     static func json(
         tasks: [TaskItem],
         schedules: [DaySchedule],
-        place: WorkPlace?
+        place: WorkPlace?,
+        leaves: [LeavePeriod] = []
     ) throws -> Data {
         let archive = Archive(
             exportedAt: .now,
@@ -86,6 +93,9 @@ enum DataExport {
                                 longitude: p.longitude, radius: p.radius,
                                 lastArrival: p.lastArrival) : nil
             },
+            leave: leaves
+                .sorted { $0.firstDay < $1.firstDay }
+                .map { Leave(firstDay: $0.firstDay, lastDay: $0.lastDay) },
             tasks: tasks
                 .sorted { $0.createdAt < $1.createdAt }
                 .map { task in
@@ -205,10 +215,14 @@ enum DataExport {
         for place in (try? context.fetch(FetchDescriptor<WorkPlace>())) ?? [] {
             context.delete(place)
         }
+        for leave in (try? context.fetch(FetchDescriptor<LeavePeriod>())) ?? [] {
+            context.delete(leave)
+        }
         try? context.save()
 
         // Nothing scheduled should outlive the data it was built from.
         AlarmScheduler.cancelAll()
+        AlertSync.forget()
         LocationService.shared.stopMonitoring()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
 

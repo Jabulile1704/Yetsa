@@ -28,10 +28,14 @@ enum AlarmScheduler {
     /// Clears every alarm this app owns and lays them down again from the
     /// scaffold. AlarmManager only ever sees our own, so clearing is safe.
     @discardableResult
-    static func reschedule(schedules: [DaySchedule]) async -> Int {
+    static func reschedule(schedules: [DaySchedule], leave: LeaveCalendar) async -> Int {
         cancelAll()
 
         guard authorizationState == .authorized else { return 0 }
+
+        if let days = leave.datedDays(from: .now) {
+            return await scheduleDated(days, schedules: schedules, leave: leave)
+        }
 
         var scheduled = 0
         for kind in AlarmKind.allCases where kind.isEnabled {
@@ -42,12 +46,50 @@ enum AlarmScheduler {
                 let plan = kind.allowsSnooze
                     ? SnoozePlan(bufferMinutes: days.map(\.snoozeBuffer).min() ?? 0)
                     : nil
-                if await schedule(kind, atMinutes: minutes, on: weekdays, snooze: plan) {
+                if weekdays.isEmpty { continue }
+                let time = Alarm.Schedule.Relative.Time(hour: minutes / 60, minute: minutes % 60)
+                let weekly = Alarm.Schedule.Relative(time: time, repeats: .weekly(weekdays))
+                if await schedule(kind, .relative(weekly), snooze: plan) {
                     scheduled += 1
                 }
             }
         }
         return scheduled
+    }
+
+    /// One alarm per working day, nearest first, so that if AlarmKit's cap is
+    /// ever reached it is the furthest mornings that go without.
+    private static func scheduleDated(
+        _ days: [Date],
+        schedules: [DaySchedule],
+        leave: LeaveCalendar
+    ) async -> Int {
+        // Rung in home's time, wherever the phone happens to be right now.
+        var home = leave.calendar
+        if let id = leave.unfinished(from: .now).first?.timeZoneID, let zone = TimeZone(identifier: id) {
+            home.timeZone = zone
+        }
+
+        var scheduled = 0
+        for day in days {
+            let schedule = PlanBuilder.schedule(
+                for: day, in: schedules, leaves: leave.periods, calendar: leave.calendar
+            )
+            let homeDay = Clock.date(dayKey: Clock.dayKey(day, calendar: leave.calendar), calendar: home)
+
+            for kind in AlarmKind.allCases where kind.isEnabled && kind.applies(to: schedule) {
+                let fireAt = Clock.date(on: homeDay, minutes: kind.minutes(in: schedule), calendar: home)
+                guard fireAt > .now else { continue }
+                let plan = kind.allowsSnooze ? SnoozePlan(bufferMinutes: schedule.snoozeBuffer) : nil
+                if await self.schedule(kind, .fixed(fireAt), snooze: plan) { scheduled += 1 }
+            }
+        }
+        return scheduled
+    }
+
+    /// Ringing, or counting down a snooze.
+    static var isAnySounding: Bool {
+        ((try? AlarmManager.shared.alarms) ?? []).contains { $0.state != .scheduled }
     }
 
     static func cancelAll() {
@@ -89,15 +131,9 @@ enum AlarmScheduler {
 
     private static func schedule(
         _ kind: AlarmKind,
-        atMinutes minutes: Int,
-        on weekdays: [Locale.Weekday],
+        _ when: Alarm.Schedule,
         snooze plan: SnoozePlan?
     ) async -> Bool {
-        guard !weekdays.isEmpty else { return false }
-
-        let time = Alarm.Schedule.Relative.Time(hour: minutes / 60, minute: minutes % 60)
-        let relative = Alarm.Schedule.Relative(time: time, repeats: .weekly(weekdays))
-
         // A buffer too small to divide gets no snooze button at all.
         let snoozing = plan.map(\.isAvailable) == true ? plan : nil
 
@@ -132,7 +168,7 @@ enum AlarmScheduler {
             countdownDuration: snoozing.map {
                 Alarm.CountdownDuration(preAlert: nil, postAlert: TimeInterval($0.minutes * 60))
             },
-            schedule: .relative(relative),
+            schedule: when,
             attributes: attributes,
             sound: .default
         )
